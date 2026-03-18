@@ -1,0 +1,45 @@
+{
+  "name": "mcp-firewall",
+  "version": "0.1.0",
+  "description": "Runtime security proxy for the Model Context Protocol (MCP). The Cloudflare WAF for AI agents. Powered by ClawGuard.",
+  "author": "NeuZhou",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NeuZhou/mcp-firewall.git"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "security",
+    "firewall",
+    "ai-agents",
+    "proxy",
+    "prompt-injection",
+    "llm-security",
+    "ai-security",
+    "clawguard"
+  ],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "mcp-firewall": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "examples"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "prepublishOnly": "npm run build && npm test",
+    "dev": "tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
