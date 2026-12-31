@@ -36,6 +36,7 @@
     "dev": "tsx src/cli.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "tsx": "^4.7.0",
     "typescript": "^5.4.0"
   },
