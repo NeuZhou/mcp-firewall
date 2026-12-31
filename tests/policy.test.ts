@@ -190,6 +190,27 @@ describe('MCP Firewall Policy: Evaluation', () => {
     const d = evaluateToolPolicy(disabledConfig, 'filesystem', 'delete_file');
     assert.strictEqual(d.action, 'allow');
   });
+
+  it('ignores inherited Object.prototype keys when matching tool rules', () => {
+    const blockAllConfig: FirewallConfig = {
+      ...config,
+      servers: [
+        {
+          name: 'filesystem',
+          policy: 'block-all',
+          tools: { read_file: { action: 'allow' } },
+        },
+      ],
+    };
+    assert.strictEqual(
+      evaluateToolPolicy(blockAllConfig, 'filesystem', 'toString').action,
+      'block',
+    );
+    assert.strictEqual(
+      evaluateToolPolicy(blockAllConfig, 'filesystem', 'constructor').action,
+      'block',
+    );
+  });
 });
 
 // ── shouldEnforce ──

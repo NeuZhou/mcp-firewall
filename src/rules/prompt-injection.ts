@@ -87,8 +87,9 @@ const MULTILANG_PATTERNS: Pattern[] = [
 const ENCODING_EVASION_PATTERNS: Pattern[] = [
   { regex: /&#(?:x[0-9a-f]{2,4}|[0-9]{2,5});/i, severity: 'warning', description: 'HTML entity encoded content' },
   { regex: /%(?:69|67|6e|6f|72|65)[0-9a-f]{0,2}%/i, severity: 'warning', description: 'URL-encoded payload detected' },
-  { regex: /\\u00[0-9a-f]{2}/gi, severity: 'warning', description: 'Unicode escape sequence' },
-  { regex: /\\x[0-9a-fA-F]{2}/g, severity: 'warning', description: 'Hex escape sequence' },
+  // NOTE: no `g` flag here — shared pattern regexes must not keep lastIndex state between checks.
+  { regex: /\\u00[0-9a-f]{2}/i, severity: 'warning', description: 'Unicode escape sequence' },
+  { regex: /\\x[0-9a-fA-F]{2}/, severity: 'warning', description: 'Hex escape sequence' },
   { regex: /rot13|caesar\s*cipher|decode\s+this/i, severity: 'warning', description: 'Encoding/cipher reference in prompt' },
 ];
 

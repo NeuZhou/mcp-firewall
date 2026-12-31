@@ -325,6 +325,8 @@ export function scanToolOutput(
 
 /** Extract text from an MCP content item */
 function extractText(item: McpContentItem): string | null {
+  // Content items come from an external MCP server and may be malformed.
+  if (!item || typeof item !== 'object') return null;
   if (item.type === 'text' && item.text) return item.text;
   if (item.type === 'resource' && item.text) return item.text;
   // For base64-encoded data, decode and return if it looks like text
