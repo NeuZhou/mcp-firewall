@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // ClawGuard — MCP Firewall: CLI Entry Point
 // Usage: mcp-firewall --config firewall.yaml
 
