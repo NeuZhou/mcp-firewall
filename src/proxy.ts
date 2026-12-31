@@ -185,49 +185,53 @@ export class McpFirewallProxy {
         const blockFinding = this.createPolicyFinding(policyDecision, serverName, toolCall.name);
         findings.push(blockFinding);
 
-        this.emitEvent({
-          id: crypto.randomUUID(),
-          timestamp: startTime,
-          direction: 'client-to-server',
-          server: serverName,
-          method: request.method,
-          action: 'block',
-          findings,
-          latencyMs: Date.now() - startTime,
-        });
-        this.stats.blocked++;
-
-        recordDataFlow({
-          server: serverName,
-          tool: toolCall.name,
-          direction: 'request',
-          paramKeys: Object.keys(toolCall.arguments || {}),
-          blocked: true,
-        });
-
+        // WHY: Monitor mode forwards every message. Count and emit a block
+        // only when enforcement actually blocks the request.
         if (shouldEnforce(this.config)) {
+          this.stats.blocked++;
+
+          this.emitEvent({
+            id: crypto.randomUUID(),
+            timestamp: startTime,
+            direction: 'client-to-server',
+            server: serverName,
+            method: request.method,
+            action: 'block',
+            findings,
+            latencyMs: Date.now() - startTime,
+          });
+
+          recordDataFlow({
+            server: serverName,
+            tool: toolCall.name,
+            direction: 'request',
+            paramKeys: Object.keys(toolCall.arguments || {}),
+            blocked: true,
+          });
+
           return this.block(msg, findings, policyDecision.reason);
         }
       }
 
       if (policyDecision.action === 'approve') {
-        this.stats.pendingApproval++;
         const approveFinding = this.createPolicyFinding(policyDecision, serverName, toolCall.name);
         findings.push(approveFinding);
 
-        this.emitEvent({
-          id: crypto.randomUUID(),
-          timestamp: startTime,
-          direction: 'client-to-server',
-          server: serverName,
-          method: request.method,
-          action: 'approve',
-          findings,
-          latencyMs: Date.now() - startTime,
-        });
-
-        // In enforce mode, block until approval
+        // In enforce mode, block until approval; monitor mode only logs.
         if (shouldEnforce(this.config)) {
+          this.stats.pendingApproval++;
+
+          this.emitEvent({
+            id: crypto.randomUUID(),
+            timestamp: startTime,
+            direction: 'client-to-server',
+            server: serverName,
+            method: request.method,
+            action: 'approve',
+            findings,
+            latencyMs: Date.now() - startTime,
+          });
+
           return {
             action: 'approve',
             message: msg,
