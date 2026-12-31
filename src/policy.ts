@@ -303,8 +303,12 @@ export function evaluateToolPolicy(
     s => s.name.toLowerCase() === serverName.toLowerCase()
   );
 
-  // Check tool-specific rule first
-  if (serverConfig?.tools?.[toolName]) {
+  // Check tool-specific rule first (own properties only, so names such as
+  // "toString" or "constructor" cannot match Object.prototype members).
+  if (
+    serverConfig?.tools &&
+    Object.prototype.hasOwnProperty.call(serverConfig.tools, toolName)
+  ) {
     const rule = serverConfig.tools[toolName];
     return {
       action: rule.action,
