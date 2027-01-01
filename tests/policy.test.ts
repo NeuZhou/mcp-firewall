@@ -11,6 +11,7 @@ import {
   clearDataFlowLog,
   getDataFlowSummary,
   DEFAULT_FIREWALL_CONFIG,
+  isFirewallMode,
 } from '../src/policy';
 import { FirewallConfig } from '../src/types';
 
@@ -99,6 +100,100 @@ firewall:
 `);
     assert.strictEqual(config.servers[0].tools!['drop_table'].action, 'block');
     assert.strictEqual(config.servers[0].tools!['drop_table'].alert, true);
+  });
+
+  it('accepts each supported mode', () => {
+    for (const mode of ['enforce', 'monitor', 'disabled'] as const) {
+      const config = parseFirewallConfig(`firewall:\n  mode: ${mode}\n`);
+      assert.strictEqual(config.mode, mode);
+      assert.strictEqual(isFirewallMode(mode), true);
+    }
+  });
+
+  it('rejects unknown mode strings instead of defaulting to monitor', () => {
+    assert.throws(
+      () => parseFirewallConfig('firewall:\n  mode: enforcing\n'),
+      /Invalid firewall mode "enforcing"/,
+    );
+    assert.throws(
+      () => parseFirewallConfig('firewall:\n  mode: ENFORCE\n'),
+      /Invalid firewall mode "ENFORCE"/,
+    );
+    assert.throws(
+      () => parseFirewallConfig('firewall:\n  mode: ""\n'),
+      /Invalid firewall mode/,
+    );
+    assert.strictEqual(isFirewallMode('bogus'), false);
+    assert.strictEqual(isFirewallMode(null), false);
+  });
+
+  it('uses the default mode when mode is missing', () => {
+    const config = parseFirewallConfig('firewall:\n  defaults:\n    policy: monitor\n');
+    assert.strictEqual(config.mode, DEFAULT_FIREWALL_CONFIG.mode);
+  });
+
+  it('keeps # characters inside double-quoted values', () => {
+    const config = parseFirewallConfig(`
+firewall:
+  mode: enforce
+  alerts:
+    webhook: "https://example.com/hook # not a comment" # real comment
+`);
+    assert.strictEqual(config.mode, 'enforce');
+    assert.strictEqual(config.alerts.webhook, 'https://example.com/hook # not a comment');
+  });
+
+  it('keeps # characters inside single-quoted values', () => {
+    const config = parseFirewallConfig(`
+firewall:
+  mode: enforce
+  alerts:
+    webhook: 'https://example.com/hook # not a comment' # real comment
+`);
+    assert.strictEqual(config.alerts.webhook, 'https://example.com/hook # not a comment');
+  });
+
+  it('keeps # without leading whitespace in unquoted values', () => {
+    const config = parseFirewallConfig(`
+firewall:
+  mode: enforce
+  alerts:
+    webhook: https://example.com/page#section # real comment
+`);
+    assert.strictEqual(config.alerts.webhook, 'https://example.com/page#section');
+  });
+
+  it('strips comments after unquoted values and does not treat apostrophes as quotes', () => {
+    const config = parseFirewallConfig(`
+firewall:
+  mode: enforce # trailing comment
+  servers:
+    - name: don't # not a quote
+      policy: allow-all
+`);
+    assert.strictEqual(config.mode, 'enforce');
+    assert.strictEqual(config.servers[0].name, "don't");
+    assert.strictEqual(config.servers[0].policy, 'allow-all');
+  });
+
+  it('handles escaped double quotes before a # inside a quoted value', () => {
+    const config = parseFirewallConfig(`
+firewall:
+  mode: enforce
+  alerts:
+    webhook: "https://example.com/a\\"b # kept" # removed
+`);
+    assert.strictEqual(config.alerts.webhook, 'https://example.com/a\\"b # kept');
+  });
+
+  it('handles doubled single quotes before a # inside a quoted value', () => {
+    const config = parseFirewallConfig(`
+firewall:
+  mode: enforce
+  alerts:
+    webhook: 'https://example.com/it''s # kept' # removed
+`);
+    assert.strictEqual(config.alerts.webhook, "https://example.com/it''s # kept");
   });
 });
 
