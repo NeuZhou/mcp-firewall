@@ -34,6 +34,15 @@ export const DEFAULT_FIREWALL_CONFIG: FirewallConfig = {
   },
 };
 
+export const FIREWALL_MODES: readonly FirewallMode[] = ['enforce', 'monitor', 'disabled'];
+
+/**
+ * Check whether a value is one of the supported firewall modes.
+ */
+export function isFirewallMode(value: unknown): value is FirewallMode {
+  return typeof value === 'string' && (FIREWALL_MODES as readonly string[]).includes(value);
+}
+
 // ── Simple YAML Parser ──
 // Minimal YAML parser for our firewall config schema
 // (no external deps, consistent with clawguard's existing approach)
@@ -54,9 +63,33 @@ function parseValue(raw: string): string | number | boolean | null {
 }
 
 function stripComment(line: string): string {
-  // Naive: strip trailing # comment (not inside quotes)
-  const idx = line.indexOf(' #');
-  if (idx >= 0) return line.slice(0, idx);
+  // Strip a trailing # comment, ignoring # inside single or double quotes.
+  // In YAML, # starts a comment only at the start of the line or after whitespace.
+  let quote: '"' | "'" | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\') {
+        i++; // skip escaped character
+        continue;
+      }
+      if (ch === quote) {
+        if (quote === "'" && line[i + 1] === "'") {
+          i++; // YAML single-quote escape: ''
+          continue;
+        }
+        quote = null;
+      }
+      continue;
+    }
+    if ((ch === '"' || ch === "'") && (i === 0 || /[\s:{,\[]/.test(line[i - 1]))) {
+      quote = ch;
+      continue;
+    }
+    if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
+      return line.slice(0, i).trimEnd();
+    }
+  }
   return line;
 }
 
@@ -206,8 +239,13 @@ export function parseFirewallConfig(raw: string): FirewallConfig {
   const config: FirewallConfig = { ...DEFAULT_FIREWALL_CONFIG };
 
   // Mode
-  if (fw.mode && typeof fw.mode === 'string') {
-    config.mode = fw.mode as FirewallMode;
+  if (fw.mode !== undefined && fw.mode !== null) {
+    if (!isFirewallMode(fw.mode)) {
+      throw new Error(
+        `Invalid firewall mode "${String(fw.mode)}": expected enforce | monitor | disabled`,
+      );
+    }
+    config.mode = fw.mode;
   }
 
   // Transports

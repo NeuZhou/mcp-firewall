@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // ClawGuard — MCP Firewall: CLI Entry Point
 // Usage: mcp-firewall --config firewall.yaml
 
@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as readline from 'readline';
 import { McpFirewallProxy } from './proxy';
-import { loadFirewallConfig, DEFAULT_FIREWALL_CONFIG } from './policy';
+import { loadFirewallConfig, DEFAULT_FIREWALL_CONFIG, isFirewallMode } from './policy';
 import { FirewallDashboard, formatEventLog } from './dashboard';
 import { FirewallConfig } from './types';
 
@@ -43,6 +43,25 @@ export function parseFirewallArgs(args: string[]): FirewallCliOptions {
 }
 
 /**
+ * Create a fresh copy of the default config so callers can safely change it.
+ */
+function cloneDefaultConfig(): FirewallConfig {
+  return {
+    ...DEFAULT_FIREWALL_CONFIG,
+    transports: DEFAULT_FIREWALL_CONFIG.transports.map(t => ({ ...t })),
+    defaults: { ...DEFAULT_FIREWALL_CONFIG.defaults },
+    servers: DEFAULT_FIREWALL_CONFIG.servers.map(s => ({
+      ...s,
+      tools: s.tools ? Object.fromEntries(
+        Object.entries(s.tools).map(([name, rule]) => [name, { ...rule }]),
+      ) : undefined,
+    })),
+    detection: { ...DEFAULT_FIREWALL_CONFIG.detection },
+    alerts: { ...DEFAULT_FIREWALL_CONFIG.alerts },
+  };
+}
+
+/**
  * Load config from file or use defaults.
  */
 export function resolveConfig(options: FirewallCliOptions): FirewallConfig {
@@ -54,7 +73,12 @@ export function resolveConfig(options: FirewallCliOptions): FirewallConfig {
       process.stderr.write(`Error: Config file not found: ${resolvedPath}\n`);
       process.exit(1);
     }
-    config = loadFirewallConfig(resolvedPath);
+    try {
+      config = loadFirewallConfig(resolvedPath);
+    } catch (err) {
+      process.stderr.write(`Error: Invalid config file: ${(err as Error).message}\n`);
+      process.exit(1);
+    }
   } else {
     // Try default locations
     const defaultPaths = [
@@ -63,10 +87,15 @@ export function resolveConfig(options: FirewallCliOptions): FirewallConfig {
       path.join(process.cwd(), '.mcp-firewall', 'firewall.yaml'),
     ];
     let found = false;
-    config = DEFAULT_FIREWALL_CONFIG;
+    config = cloneDefaultConfig();
     for (const p of defaultPaths) {
       if (fs.existsSync(p)) {
-        config = loadFirewallConfig(p);
+        try {
+          config = loadFirewallConfig(p);
+        } catch (err) {
+          process.stderr.write(`Error: Invalid config file: ${p}: ${(err as Error).message}\n`);
+          process.exit(1);
+        }
         found = true;
         process.stderr.write(`📋 Loaded config: ${p}\n`);
         break;
@@ -78,8 +107,14 @@ export function resolveConfig(options: FirewallCliOptions): FirewallConfig {
   }
 
   // CLI overrides
-  if (options.mode) {
-    config.mode = options.mode as FirewallConfig['mode'];
+  if (options.mode !== undefined) {
+    if (!isFirewallMode(options.mode)) {
+      process.stderr.write(
+        `Error: Invalid mode: ${options.mode} (expected enforce | monitor | disabled)\n`,
+      );
+      process.exit(1);
+    }
+    config.mode = options.mode;
   }
 
   return config;
